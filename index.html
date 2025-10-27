@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hartslag van Verbondenheid</title>
+    <style>
+        :root{
+            --bg:#0d0b10;
+            --fg:#ffffff;
+            --muted:#b8b8c7;
+            --glow1:#ff4d6d; /* warm rood */
+            --glow2:#ffa38f; /* zacht oranje */
+            --ok:#9cffd0;
+            --warn:#ffd166;
+            --err:#ff6b6b;
+        }
+        *{box-sizing:border-box}
+        html,body{height:100%}
+        body{
+            margin:0;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+            color:var(--fg);
+            background:radial-gradient(1200px 600px at 50% -10%, #261824, var(--bg));
+            overflow:hidden;
+        }
+        .wrap{
+            height:100%;
+            display:grid;
+            grid-template-rows:auto 1fr auto;
+            gap:1rem;
+        }
+        header{
+            text-align:center;
+            padding:1.2rem 1rem 0.2rem;
+        }
+        header h1{margin:0;font-weight:700;letter-spacing:0.3px}
+        header p{margin:0.4rem 0 0;color:var(--muted)}
+
+        .stage{
+            position:relative;
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:1.5rem;
+            align-items:center;
+            justify-items:center;
+            padding:2rem clamp(1rem, 4vw, 3rem);
+            max-width:1200px;
+            margin:0 auto;
+        }
+
+        .heart-card{
+            position:relative;
+            width:min(42vw, 420px);
+            aspect-ratio:1/1;
+            border-radius:32px;
+            background:rgba(255,255,255,0.03);
+            box-shadow:0 0 0 1px rgba(255,255,255,0.04) inset, 0 10px 40px rgba(0,0,0,0.35);
+            display:grid;
+            place-items:center;
+            overflow:hidden;
+            transition:transform .25s ease;
+        }
+        .heart-card:hover{transform:translateY(-2px)}
+
+        .halo{
+            position:absolute;inset:-20%;
+            background: radial-gradient(closest-side, color-mix(in oklab, var(--glow1) 55%, transparent), transparent 70%);
+            opacity:.15;filter:blur(30px);
+            pointer-events:none;
+            transition:opacity .25s ease;
+        }
+
+        .heart{
+            width:62%;
+            aspect-ratio:1/1;
+            display:block;
+            filter: drop-shadow(0 10px 20px rgba(0,0,0,0.25));
+            transform-origin:center;
+            /* combine idle breathing (--s) with tap pulse (--p) */
+            --s: 1;
+            --p: 1;
+            transform: scale(calc(var(--s) * var(--p)));
+        }
+
+
+        50%{ transform:scale(1.12);} to{ transform:scale(1);} }
+
+        .label{
+            position:absolute; bottom:14px; left:16px; right:16px;
+            display:flex; align-items:center; justify-content:space-between;
+            color:var(--muted); font-size:14px; letter-spacing:.2px;
+        }
+        .label kbd{ font:inherit; background:#1f1b24; color:#fff; padding:4px 8px; border-radius:8px; box-shadow:0 1px 0 rgba(255,255,255,.06) inset; }
+
+        .sync-meter{ grid-column:1 / -1; width:min(760px, 86vw); margin:0 auto; padding:0 1rem; }
+        .bar{height:12px; background:#1a1620; border-radius:999px; overflow:hidden; box-shadow:0 0 0 1px rgba(255,255,255,0.05) inset;}
+        .bar > span{display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--warn), var(--ok)); border-radius:inherit; transition:width .25s ease;}
+        .meter-caption{ display:flex; justify-content:space-between; font-size:12px; margin-top:6px; color:var(--muted)}
+
+        .center-msg{
+            position:fixed; inset:0; display:grid; place-items:center; pointer-events:none;
+        }
+        .message{
+            opacity:0; transform:translateY(8px) scale(.98);
+            transition:opacity .5s ease, transform .5s ease;
+            background:rgba(255,255,255,0.06);
+            border:1px solid rgba(255,255,255,0.12);
+            backdrop-filter: blur(6px);
+            padding:1rem 1.2rem; border-radius:16px; text-align:center;
+            max-width:720px; line-height:1.5;
+            box-shadow:0 30px 60px rgba(0,0,0,.35), 0 0 120px 30px color-mix(in oklab, var(--glow1) 25%, transparent);
+        }
+        .message.show{opacity:1; transform:translateY(0) scale(1)}
+
+        .merge-heart{
+            position:absolute; width:120px; aspect-ratio:1/1; opacity:0; transform:scale(.9);
+            transition:opacity .5s ease .1s, transform .5s ease .1s; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45));
+        }
+        .merge-heart.show{ opacity:1; transform:scale(1)}
+
+        footer{ padding:1rem; text-align:center; color:var(--muted); font-size:14px; }
+
+        .mobile-keys{
+            display:none; gap:.8rem; justify-content:center; margin-top:1rem;
+        }
+        .mkey{ user-select:none; touch-action:manipulation; padding:14px 18px; border-radius:14px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); font-weight:700; font-size:18px; }
+        .mkey:active{ transform:scale(.98) }
+
+        @media (max-width:900px){
+            .stage{grid-template-columns:1fr; gap:1rem;}
+            .mobile-keys{display:flex}
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h1>Hartslag van Verbondenheid</h1>
+        <p>Probeer in sync te raken met een ander. Speler <strong>A</strong> tikt op <kbd>A</kbd>, speler <strong>B</strong> tikt op <kbd>L</kbd>. Luister. Voel. Zoek hetzelfde ritme.</p>
+        <div class="mobile-keys" aria-hidden="false">
+            <button class="mkey" data-key="A" aria-label="Tik A">A</button>
+            <button class="mkey" data-key="L" aria-label="Tik L">L</button>
+        </div>
+    </header>
+
+    <main class="stage" role="application" aria-label="Interactieve hartslag-ervaring">
+        <section class="heart-card" id="cardA" aria-live="polite" aria-label="Hart speler A">
+            <div class="halo" id="haloA"></div>
+            <svg class="heart" id="heartA" viewBox="0 0 100 100" aria-hidden="true">
+                <path fill="url(#gradA)" d="M50 86 C20 66 6 52 6 35 C6 22 16 12 29 12 c9 0 16 5 21 13 c5-8 12-13 21-13 c13 0 23 10 23 23 c0 17-14 31-44 51z"/>
+                <defs>
+                    <radialGradient id="gradA" cx="50%" cy="40%" r="70%">
+                        <stop offset="0%" stop-color="#ff6b88"/>
+                        <stop offset="100%" stop-color="#ff2d55"/>
+                    </radialGradient>
+                </defs>
+            </svg>
+            <div class="label">
+                <span>Speler A</span>
+                <span><kbd>A</kbd></span>
+            </div>
+        </section>
+
+        <section class="heart-card" id="cardB" aria-live="polite" aria-label="Hart speler B">
+            <div class="halo" id="haloB"></div>
+            <svg class="heart" id="heartB" viewBox="0 0 100 100" aria-hidden="true">
+                <path fill="url(#gradB)" d="M50 86 C20 66 6 52 6 35 C6 22 16 12 29 12 c9 0 16 5 21 13 c5-8 12-13 21-13 c13 0 23 10 23 23 c0 17-14 31-44 51z"/>
+                <defs>
+                    <radialGradient id="gradB" cx="50%" cy="40%" r="70%">
+                        <stop offset="0%" stop-color="#ffa38f"/>
+                        <stop offset="100%" stop-color="#ff6b35"/>
+                    </radialGradient>
+                </defs>
+            </svg>
+            <div class="label">
+                <span>Speler B</span>
+                <span><kbd>L</kbd></span>
+            </div>
+        </section>
+
+        <div class="sync-meter" aria-hidden="false">
+            <div class="bar" aria-label="Synchronisatie">
+                <span id="syncFill"></span>
+            </div>
+            <div class="meter-caption">
+                <span>Zonder ritme</span>
+                <span id="syncPct">0%</span>
+                <span>In sync</span>
+            </div>
+        </div>
+    </main>
+
+    <div class="center-msg" aria-live="assertive" aria-atomic="true">
+        <svg class="merge-heart" id="mergeHeart" viewBox="0 0 100 100" role="img" aria-label="Gedeeld hart">
+            <defs>
+                <radialGradient id="gradM" cx="50%" cy="40%" r="70%">
+                    <stop offset="0%" stop-color="#ffd4d9"/>
+                    <stop offset="100%" stop-color="#ff4d6d"/>
+                </radialGradient>
+            </defs>
+            <path fill="url(#gradM)" d="M50 86 C20 66 6 52 6 35 C6 22 16 12 29 12 c9 0 16 5 21 13 c5-8 12-13 21-13 c13 0 23 10 23 23 c0 17-14 31-44 51z"/>
+        </svg>
+        <div class="message" id="finalMsg">We zijn allemaal op zoek naar hetzelfde ritme.</div>
+    </div>
+
+    <footer>
+        <small>Tip: tel zachtjes mee en luister naar elkaars tempo. Op mobiel kun je de A/L-knoppen gebruiken.</small>
+    </footer>
+</div>
+
+<script>
+    // --- Audio setup ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let audioUnlocked = false;
+
+    function thump(freq = 60, gain = 0.5, dur = 0.09){
+        if(!audioUnlocked) return;
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+    }
+
+    function heartBeat(){
+        // "lub-dub": twee korte, lage kloppen
+        thump(65, 0.45, 0.09);
+        setTimeout(()=> thump(52, 0.38, 0.08), 120);
+        if (navigator.vibrate) navigator.vibrate([12, 40, 8]);
+    }
+
+    function chordOK(){
+        // subtiele, warme bevestiging bij perfecte overlap
+        const t = audioCtx.currentTime;
+        const o1 = audioCtx.createOscillator();
+        const o2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o1.type='sine'; o2.type='sine';
+        o1.frequency.value = 392; // G4
+        o2.frequency.value = 523.25; // C5
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.12, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+        o1.start(t); o2.start(t);
+        o1.stop(t+0.45); o2.stop(t+0.45);
+        if (navigator.vibrate) navigator.vibrate(25);
+    }
+
+    // --- DOM hooks ---
+    const heartA = document.getElementById('heartA');
+    const heartB = document.getElementById('heartB');
+    const haloA = document.getElementById('haloA');
+    const haloB = document.getElementById('haloB');
+    const syncFill = document.getElementById('syncFill');
+    const syncPct = document.getElementById('syncPct');
+    const mergeHeart = document.getElementById('mergeHeart');
+    const finalMsg = document.getElementById('finalMsg');
+
+    // --- State ---
+    const taps = { A: [], L: [] }; // timestamps (ms)
+    const MAX_TAPS = 12;
+    let streak = 0; // successive in-sync moments
+    let coherence = 0; // EMA 0..1
+    let merged = false; // EMA 0..1
+
+    // helper to ensure audio starts after first gesture
+    function unlockAudio(){
+        if(!audioUnlocked){
+            try{ audioCtx.resume(); }catch(e){}
+            audioUnlocked = true;
+        }
+    }
+
+    // Compute median period from last intervals
+    function period(key){
+        const arr = taps[key];
+        if(arr.length < 3) return null;
+        const ivals = [];
+        for(let i=1;i<arr.length;i++) ivals.push(arr[i]-arr[i-1]);
+        ivals.sort((a,b)=>a-b);
+        const mid = Math.floor(ivals.length/2);
+        return (ivals.length%2? ivals[mid] : (ivals[mid-1]+ivals[mid])/2);
+    }
+
+    // phase error 0..1 (0 = perfect)
+    function phaseError(){
+        const a = taps.A.at(-1), b = taps.L.at(-1);
+        if(!a || !b) return 1;
+        const Pa = period('A');
+        const Pb = period('L');
+        if(!Pa || !Pb) return 1;
+        const P = (Pa + Pb)/2;
+        const d = Math.abs(a - b) % P; // wrap diff
+        const ph = Math.min(d, P - d) / P; // 0..0.5
+        return Math.min(1, ph * 2); // scale to 0..1
+    }
+
+    function pushTap(key){
+        const now = performance.now();
+        taps[key].push(now);
+        if(taps[key].length>MAX_TAPS) taps[key].shift();
+
+        // visuals
+        const heart = key==='A'? heartA : heartB;
+        const halo  = key==='A'? haloA  : haloB;
+        // tap pulse via CSS var --p so it combines with idle breathing
+        heart.style.setProperty('--p','1.12');
+        setTimeout(()=> heart.style.setProperty('--p','1'), 140);
+        halo.style.opacity = 0.25;
+        setTimeout(()=> halo.style.opacity = 0.15, 120);
+
+        // hartslag op elke tik
+        unlockAudio();
+        heartBeat();
+
+        // compute sync
+        const ph = phaseError();
+        const instant = 1 - Math.min(1, ph);
+        const alpha = 0.25; // iets responsiever
+        coherence = coherence*(1-alpha) + instant*alpha;
+        updateMeter(coherence);
+
+        // streak logic: must be close and taps within 150ms
+        const other = key==='A' ? 'L' : 'A';
+        const lastOther = taps[other].at(-1);
+        const windowMs = 160; // iets ruimhartiger timing-venster
+        const tol = 0.18; // toleranties voor fase
+        if(lastOther && Math.abs(now - lastOther) < windowMs && ph < tol){
+            chordOK();
+            streak++;
+        } else {
+            streak = Math.max(0, streak - 1);
+        }
+        if(!merged && (streak >= 3 || coherence > 0.95)){
+            revealMerge();
+        }
+    }
+
+    function updateMeter(c){
+        const pct = Math.max(0, Math.min(100, Math.round(c*100)));
+        syncFill.style.width = pct + '%';
+        syncPct.textContent = pct + '%';
+    }
+
+    function revealMerge(){
+        merged = true;
+        mergeHeart.classList.add('show');
+        finalMsg.classList.add('show');
+    }
+
+    // keyboard input
+    window.addEventListener('keydown', (e)=>{
+        const k = e.key.toLowerCase();
+        if(k==='a' || k==='l'){
+            e.preventDefault();
+            pushTap(k==='a' ? 'A' : 'L');
+        }
+        if(!audioUnlocked && (k==='a'||k==='l')) unlockAudio();
+    });
+
+    // mobile onscreen keys
+    document.querySelectorAll('.mkey').forEach(btn=>{
+        const which = btn.dataset.key;
+        const fire = ()=>{ pushTap(which); unlockAudio(); };
+        btn.addEventListener('click', fire);
+        btn.addEventListener('touchstart', (e)=>{ e.preventDefault(); fire(); }, {passive:false});
+    });
+
+    // idle breathing animation to indicate baseline heartbeat
+    let t0 = performance.now();
+    function idle(){
+        const t = (performance.now() - t0)/1000; // seconds
+        const s = 1 + 0.02*Math.sin(t*1.4);
+        // stuur alleen de idle factor, zodat tap-pulse niet wordt overschreven
+        heartA.style.setProperty('--s', s);
+        heartB.style.setProperty('--s', s);
+        requestAnimationFrame(idle);
+    }
+    idle();
+
+    // accessibility: space to replay glow without affecting taps
+    window.addEventListener('keyup', (e)=>{
+        if(e.code==='Space'){
+            haloA.style.opacity = haloB.style.opacity = 0.25;
+            setTimeout(()=>{ haloA.style.opacity = haloB.style.opacity = 0.15; }, 200);
+        }
+    });
+    // tap pulse via Web Animations API (betrouwbaar bij snelle herhalingen)
+    function tapPulse(heart){
+        const s = parseFloat(getComputedStyle(heart).getPropertyValue('--s')) || 1;
+        heart.getAnimations().forEach(a=>a.cancel());
+        heart.animate([
+            { transform: `scale(${s})` },
+            { transform: `scale(${s*1.14})` },
+            { transform: `scale(${s})` }
+        ], { duration: 180, easing: 'cubic-bezier(.2,.6,.3,1)' });
+    }
+</script>
+</body>
+</html>
